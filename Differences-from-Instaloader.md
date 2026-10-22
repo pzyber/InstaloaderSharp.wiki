@@ -4,6 +4,7 @@ InstaloaderSharp follows Instaloader closely, but it puts working correctly befo
 
 - [Features that work again](#features-that-work-again)
 - [How requests are sent](#how-requests-are-sent)
+- [Fixes of the Instaloader 4.16 pre-release](#fixes-of-the-instaloader-416-pre-release)
 - [File names](#file-names)
 - [Logging in](#logging-in)
 - [Error handling](#error-handling)
@@ -21,6 +22,7 @@ InstaloaderSharp follows Instaloader closely, but it puts working correctly befo
 | `Profile.GetFollowedHashtags()` | Fails with a `TypeError` | Returns an empty list, since Instagram removed following hashtags in December 2024 |
 | Restricted profiles (for example age-restricted ones) | Reports `Profile ... does not exist.`: it reads profiles from their page as a logged-out visitor sees it, and Instagram does not show restricted profiles to logged-out visitors | Found when logged in: the profile's ID is read from the profile page as the session sees it, and the profile is loaded by its ID |
 | Looking up a profile by its ID (renamed profiles) | Uses `api/v1/users/ID/info/`, which Instagram answers with 429 for logged-in sessions | Logged in, uses the GraphQL profile query, which takes the ID |
+| Tagged posts (`--tagged`) | Downloads only the first few tagged posts: its query returns a first page of a few posts, followed by empty pages | Downloads all tagged posts, with the query of the website's tagged tab (`PolarisProfileTaggedTabContentQuery_connection`) |
 | Searching Instagram (`TopSearchResults` in library use) | Uses the website's top search, which Instagram has retired (404) | Uses the search of Instagram's app (`api/v1/fbsearch/topsearch_flat/`, and `api/v1/fbsearch/places/` for places). Requires login; throws `LoginRequiredException` otherwise |
 | Suggestions for misspelled usernames | Tries Instagram's retired top search (404) several times | Not made, since the search is retired; the error is `Profile ... does not exist.` |
 | Logged-in post downloads | For some accounts, Instagram answers every query with a redirect to its home page (`HTTP redirect from https://www.instagram.com/graphql/query to https://www.instagram.com/`), and no posts are downloaded, without an error | Works; see below |
@@ -30,6 +32,18 @@ InstaloaderSharp follows Instaloader closely, but it puts working correctly befo
 - **Logged-in queries are sent like the website's.** Since October 2026, Instagram redirects logged-in GraphQL queries to its home page, for some accounts, unless they carry the session's request token (`fb_dtsg`, from Instagram's home page), the query's name and the browser's `Sec-Fetch-*` headers. InstaloaderSharp sends them for queries of profile posts, reels, post details and further pages of `:feed`. Reels are loaded with the query of the website's reels tab (`PolarisProfileReelsTabContentQuery_connection`), since Instagram answers Instaloader's older reels query without reels when it is sent this way.
 - **Access token for the app interface.** Requests to Instagram's app interface (`i.instagram.com`) obtain the app's access token first, if the session does not have one yet, for example a session imported from a browser. Without it, Instagram refuses the story tray and profile information.
 - **Retries of POST queries are sent as POST.** Instaloader retries failed `doc_id` (POST) queries as GET requests.
+
+## Fixes of the Instaloader 4.16 pre-release
+
+These changes of the Instaloader 4.16 pre-release are included already, so InstaloaderSharp behaves in these points like Instaloader 4.16 rather than 4.15.4:
+
+- **Profile posts** are loaded, when logged in, with the website's newer posts query (`29104886249145907`), sent to its `api/graphql` endpoint with the page's tokens (`fb_dtsg`, `lsd`, `av`). Instagram answers the previous query with 400 `feedback_required`.
+- **Highlights are counted** while they are downloaded: `[3/9] Retrieving highlights "..." from profile ...`.
+- **A page request that is redirected to the login page** is reported as such (`Redirected to login page. Use --login or --load-cookies.`) instead of as `302 Found`.
+- **Redirects of POST requests** no longer repeat the request's data as URL arguments.
+- **`Profile.GetPosts()`** raises `PrivateProfileNotFollowedException` for a private profile that you do not follow, instead of returning no posts (Instagram answers with an empty list).
+
+Instaloader 4.16 also loads `:feed` from the app's timeline (`api/v1/feed/timeline/`). InstaloaderSharp keeps loading the feed the way the website does, which returns the same posts with fewer requests: in a test, the timeline returned about two posts per request among suggestions.
 
 ## File names
 
